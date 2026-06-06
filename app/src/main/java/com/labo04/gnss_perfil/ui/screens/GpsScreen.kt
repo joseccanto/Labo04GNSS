@@ -1,5 +1,6 @@
 package com.labo04.gnss_perfil.ui.screens
 
+import kotlin.math.*
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -26,6 +27,30 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import java.text.SimpleDateFormat
 import java.util.*
+
+
+fun haversineDistance(
+    lat1: Double,
+    lon1: Double,
+    lat2: Double,
+    lon2: Double
+): Double {
+    val earthRadius = 6371000.0 // metros
+
+    val dLat = Math.toRadians(lat2 - lat1)
+    val dLon = Math.toRadians(lon2 - lon1)
+
+    val a =
+        sin(dLat / 2).pow(2) +
+                cos(Math.toRadians(lat1)) *
+                cos(Math.toRadians(lat2)) *
+                sin(dLon / 2).pow(2)
+
+    val c = 2 * atan2(sqrt(a), sqrt(1 - a))
+
+    return earthRadius * c
+}
+
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
@@ -102,6 +127,21 @@ fun GpsScreen(viewModel: GpsViewModel) {
             Text(if (capturando) "Detener captura" else "Capturar coordenada (cada 10 s)")
         }
 
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Button(
+            onClick = {
+                viewModel.clearHistory()
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer
+            )
+        ) {
+            Text("Limpiar historial")
+        }
+
         // Contadores en vivo utilizando tarjetas contenedoras
         Row(
             modifier              = Modifier.fillMaxWidth(),
@@ -145,6 +185,22 @@ fun GpsScreen(viewModel: GpsViewModel) {
 
 @Composable
 fun ComparativeCaptureCard(record: ComparativeGpsRecord, dateFormat: SimpleDateFormat) {
+    val distanceMeters =
+        if (
+            record.google?.latitude != null &&
+            record.google.longitude != null &&
+            record.sensors?.latitude != null &&
+            record.sensors.longitude != null
+        ) {
+            haversineDistance(
+                record.google.latitude,
+                record.google.longitude,
+                record.sensors.latitude,
+                record.sensors.longitude
+            )
+        } else null
+
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors   = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
@@ -181,6 +237,7 @@ fun ComparativeCaptureCard(record: ComparativeGpsRecord, dateFormat: SimpleDateF
                         if (record.sensors.latitude != null) {
                             Text("Lat: ${record.sensors.latitude}",         style = MaterialTheme.typography.bodySmall)
                             Text("Lon: ${record.sensors.longitude}",        style = MaterialTheme.typography.bodySmall)
+                            Text("Satélites: ${record.sensors.satellites ?: "N/D"}", style = MaterialTheme.typography.bodySmall)
                             Text("Alt: ${record.sensors.altitude ?: 0.0}m", style = MaterialTheme.typography.bodySmall)
                         } else {
                             // Feedback visual inmediato en rojo si no hay fijación satelital
@@ -194,6 +251,20 @@ fun ComparativeCaptureCard(record: ComparativeGpsRecord, dateFormat: SimpleDateF
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            HorizontalDivider()
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (distanceMeters != null) {
+                Text(
+                    text = "Diferencia FLP vs GNSS: %.2f m".format(distanceMeters),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
     }

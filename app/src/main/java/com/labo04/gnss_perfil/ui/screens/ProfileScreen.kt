@@ -20,6 +20,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.labo04.gnss_perfil.ui.viewmodel.SessionViewModel
+import com.labo04.gnss_perfil.ui.viewmodel.GpsViewModel
+import com.labo04.gnss_perfil.data.local.entity.GpsGoogleEntity
+import com.labo04.gnss_perfil.data.local.entity.GpsSensorsEntity
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 
 // Definición de las 3 sub-vistas internas del perfil usando sealed class
 private sealed class ProfileViewState {
@@ -32,9 +37,13 @@ data class OpcionPerfil(val id: Int, val titulo: String, val descripcion: String
 
 // ── PANTALLA RAÍZ: máquina de estados interna ──
 @Composable
-fun ProfileScreen(sessionVm: SessionViewModel, onLogout: () -> Unit) {
+fun ProfileScreen(sessionVm: SessionViewModel, gpsViewModel: GpsViewModel, onLogout: () -> Unit) {
     var viewState by remember { mutableStateOf<ProfileViewState>(ProfileViewState.Menu) }
     val username by sessionVm.username.collectAsStateWithLifecycle()
+    val googlePoints by gpsViewModel.googlePoints.collectAsStateWithLifecycle()
+
+    val sensorsPoints by gpsViewModel.sensorsPoints.collectAsStateWithLifecycle()
+
 
     when (viewState) {
         is ProfileViewState.Menu -> ProfileMenu(
@@ -49,6 +58,8 @@ fun ProfileScreen(sessionVm: SessionViewModel, onLogout: () -> Unit) {
             onBack    = { viewState = ProfileViewState.Menu }
         )
         is ProfileViewState.MyActivity -> MyActivityScreen(
+            googlePoints = googlePoints,
+            sensorsPoints = sensorsPoints,
             onBack = { viewState = ProfileViewState.Menu }
         )
     }
@@ -188,27 +199,81 @@ private fun MyProfileScreen(sessionVm: SessionViewModel, username: String, onBac
     }
 }
 
+data class HistoryItem(
+    val timestamp: Long,
+    val latitude: Double?,
+    val longitude: Double?,
+    val source: String
+)
+
+
 // ── SUB-PANTALLA 3: HISTORIAL DE ACTIVIDAD ──
 @Composable
-private fun MyActivityScreen(onBack: () -> Unit) {
+private fun MyActivityScreen(googlePoints: List<GpsGoogleEntity>, sensorsPoints: List<GpsSensorsEntity>,onBack: () -> Unit) {
+    val history = remember(
+        googlePoints,
+        sensorsPoints
+    ) {
+
+        val googleHistory = googlePoints.map {
+
+            HistoryItem(
+                timestamp = it.timestamp,
+                latitude = it.latitude,
+                longitude = it.longitude,
+                source = "Google"
+            )
+        }
+
+        val sensorHistory = sensorsPoints.map {
+
+            HistoryItem(
+                timestamp = it.timestamp,
+                latitude = it.latitude,
+                longitude = it.longitude,
+                source = "Sensor"
+            )
+        }
+
+        (googleHistory + sensorHistory)
+            .sortedByDescending { it.timestamp }
+    }
+
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Regresar") }
             Text("Historial de Actividad", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors   = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    text  = "No hay archivos multimedia registrados en este ciclo.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+
+            items(history) { item ->
+
+                Card(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+
+                        Text(
+                            text = "Fuente: ${item.source}",
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text("Latitud: ${item.latitude}")
+
+                        Text("Longitud: ${item.longitude}")
+
+                        Text("Timestamp: ${item.timestamp}")
+                    }
+                }
             }
         }
+
     }
 }
 

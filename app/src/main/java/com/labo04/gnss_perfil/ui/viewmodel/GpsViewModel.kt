@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 // Estructura intermedia para emparejar ambos registros en un mismo instante
 data class ComparativeGpsRecord(
@@ -20,6 +21,12 @@ data class ComparativeGpsRecord(
 
 class GpsViewModel(private val gpsRepository: GpsRepository) : ViewModel() {
 
+
+    fun clearHistory() {
+        viewModelScope.launch {
+            gpsRepository.clearAll()
+        }
+    }
     val googlePoints = gpsRepository.googlePoints.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList()
     )
@@ -48,3 +55,4 @@ class GpsViewModel(private val gpsRepository: GpsRepository) : ViewModel() {
         .flowOn(Dispatchers.Default)   // Envía el cálculo pesado fuera del hilo de la UI
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
+

@@ -23,7 +23,7 @@ import kotlinx.coroutines.tasks.await
 class GpsCaptureService : Service() {
 
     companion object {
-        private const val INTERVAL_MS        = 10_000L
+        private const val INTERVAL_MS        = 5_000L
         private const val SENSOR_TIMEOUT_MS  = 5_000L
         private const val NOTIFICATION_ID    = 1001
         private const val CHANNEL_ID         = "gps_capture_channel"

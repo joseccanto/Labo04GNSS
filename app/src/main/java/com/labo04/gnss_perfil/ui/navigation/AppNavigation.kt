@@ -81,6 +81,7 @@ fun AppNavigation(gpsViewModel: GpsViewModel, sessionViewModel: SessionViewModel
             composable(Ruta.Perfil.ruta) {
                 ProfileScreen(
                     sessionVm = sessionViewModel,
+                    gpsViewModel = gpsViewModel,
                     onLogout  = { sessionViewModel.logout() }
                 )
             }
